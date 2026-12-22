@@ -82,9 +82,12 @@ describe('RouteList: stops and rows (Workflow 1)', () => {
     expect(stops().map((s) => s.dataset.stopId)).toEqual(route.stops.map((s) => s.stopId));
     const deadmines = stops().find((s) => s.textContent?.includes('Deadmines'));
     expect(deadmines?.querySelector('.stop-toggle')?.textContent).toMatch(
-      // 2026-12-21 (FR4.10): a dungeon with a known zone shows its kind in brackets instead.
-      /^\d+\. Deadmines - Westfall \(Dungeon\), Eastern Kingdoms - Lockout: 1 hour$/,
+      // 2026-12-22 (FR4.11): the dungeon, its kind and its area moved to the box header above.
+      /^\d+\. Deadmines - Lockout: 1 hour$/,
     );
+    expect(
+      deadmines?.closest('section.dungeon-group')?.querySelector('.dungeon-heading')?.textContent,
+    ).toBe('Westfall (Dungeon), Eastern Kingdoms');
     expect(area.querySelector('.route-header')?.textContent).toBe(
       `${route.stops.length} stops, ${route.counts.inStops} items`,
     );

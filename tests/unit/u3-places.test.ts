@@ -91,7 +91,10 @@ const text = (id: string) => byId(id).textContent ?? '';
 const stops = () => [...document.querySelectorAll<HTMLElement>('#route-area section.stop')];
 const stopOf = (boss: string) =>
   stops().find((s) => s.querySelector('.stop-place')?.textContent === boss);
-const whereOf = (boss: string) => stopOf(boss)?.querySelector('.stop-where')?.textContent ?? '';
+/** U5 (2026-12-22, FR4.11): the place is in the header of the boss's dungeon box, if it has one. */
+const whereOf = (boss: string) =>
+  stopOf(boss)?.closest('section.dungeon-group')?.querySelector('.dungeon-heading')?.textContent ??
+  '';
 
 interface Program {
   fetchFn: PageFetch;
@@ -179,9 +182,9 @@ describe('U3 page: finding places (Workflow 4)', () => {
     const { page, clock } = start(p, [3, 1, 4, 2]);
     await clock.until(page.whenIdle());
     expect(page.getState()).toBe('route-shown');
-    // U5 (FR4.10): the heading gives the kind in brackets after the dungeon or raid.
-    expect(whereOf('Ramstein the Gorger')).toBe('- Stratholme (Dungeon), Eastern Plaguelands');
-    expect(whereOf('Onyxia')).toBe("- Onyxia's Lair (Raid), Dustwallow Marsh");
+    // U5 (FR4.11): the box header gives the kind in brackets after the dungeon or raid.
+    expect(whereOf('Ramstein the Gorger')).toBe('Stratholme (Dungeon), Eastern Plaguelands');
+    expect(whereOf('Onyxia')).toBe("Onyxia's Lair (Raid), Dustwallow Marsh");
     const order = stops().map((s) => s.querySelector('.stop-place')?.textContent);
     const ram = order.indexOf('Ramstein the Gorger');
     const baron = order.indexOf('Baron Rivendare');
@@ -201,7 +204,7 @@ describe('U3 page: finding places (Workflow 4)', () => {
     const { page, clock } = start(p, [1, 3]);
     await clock.until(page.whenIdle());
     expect(p.asked).toEqual(['Onyxia']);
-    expect(whereOf('Ramstein the Gorger')).toBe('- Stratholme (Dungeon), Eastern Plaguelands');
+    expect(whereOf('Ramstein the Gorger')).toBe('Stratholme (Dungeon), Eastern Plaguelands');
     expect(whereOf('Onyxia')).toContain("Onyxia's Lair");
   });
 

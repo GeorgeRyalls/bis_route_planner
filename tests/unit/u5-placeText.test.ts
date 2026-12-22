@@ -100,8 +100,12 @@ function buildPage(): void {
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const header = () => document.querySelector('#route-area .route-header')?.textContent ?? '';
 const missed = () => document.querySelector('#route-area .route-places-missed')?.textContent;
-const headings = () =>
-  [...document.querySelectorAll('#route-area .stop-toggle')].map((t) => t.textContent ?? '');
+/** U5 (2026-12-22, FR4.11): each stop heading after its dungeon box header, "<header> | <stop>". */
+const placedHeadings = () =>
+  [...document.querySelectorAll('#route-area .stop-toggle')].map((t) => {
+    const box = t.closest('section.dungeon-group')?.querySelector('.dungeon-heading');
+    return `${box?.textContent ?? ''} | ${t.textContent ?? ''}`;
+  });
 
 /** Place answers held per boss until the test lets them through. */
 function gates(): {
@@ -197,8 +201,8 @@ describe('U5 place text: header and not-found line (PD5)', () => {
     expect(page.getPlaceStatus().total).toBe(0);
     expect(header()).toBe('1 stop, 1 item');
     expect(missed()).toBeUndefined();
-    expect(headings()[0]).toBe(
-      '1. Ramstein the Gorger - Stratholme (Dungeon), Eastern Plaguelands',
+    expect(placedHeadings()[0]).toBe(
+      'Stratholme (Dungeon), Eastern Plaguelands | 1. Ramstein the Gorger',
     );
   });
 
@@ -222,16 +226,18 @@ describe('U5 place text: header and not-found line (PD5)', () => {
     }
   });
 
-  it('draws stops in the same dungeon one after another, each with its heading', async () => {
+  it('draws stops in the same dungeon one after another, each under its header', async () => {
     const { page, clock } = start([1, 2, 3]);
     await clock.until(page.whenIdle());
-    const shown = headings().map((h) => h.replace(/^\d+\. /, ''));
-    const ram = shown.indexOf('Ramstein the Gorger - Stratholme (Dungeon), Eastern Plaguelands');
-    const baron = shown.indexOf('Baron Rivendare - Stratholme (Dungeon), Eastern Plaguelands');
+    const shown = placedHeadings().map((h) => h.replace(/\| \d+\. /, '| '));
+    const ram = shown.indexOf('Stratholme (Dungeon), Eastern Plaguelands | Ramstein the Gorger');
+    const baron = shown.indexOf('Stratholme (Dungeon), Eastern Plaguelands | Baron Rivendare');
     expect(ram).toBeGreaterThanOrEqual(0);
     expect(baron).toBeGreaterThanOrEqual(0);
     expect(Math.abs(ram - baron)).toBe(1);
-    expect(shown).toContain('General Drakkisath - Blackrock Spire (Dungeon), Burning Steppes');
+    expect(shown).toContain('Blackrock Spire (Dungeon), Burning Steppes | General Drakkisath');
+    // The two Stratholme bosses share one box.
+    expect(document.querySelectorAll('#route-area section.dungeon-group')).toHaveLength(2);
   });
 });
 
@@ -255,7 +261,7 @@ describe('U5 place text: ticks during the step (Workflow 3 step 8)', () => {
       '#route-area li[data-item-id="2"] input',
     );
     expect(after?.checked).toBe(true);
-    expect(headings().some((h) => h.includes('Blackrock Spire (Dungeon)'))).toBe(true);
+    expect(placedHeadings().some((h) => h.startsWith('Blackrock Spire (Dungeon)'))).toBe(true);
   });
 
   it('keeps keyboard focus on a tick box through place answers and a tick redraw', async () => {

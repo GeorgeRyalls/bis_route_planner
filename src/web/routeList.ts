@@ -74,7 +74,8 @@ const SIDE_LISTS: ReadonlyArray<{
 ];
 
 const LEGEND: readonly string[] = [
-  'DUNGEON, RAID, ZONE: the kind of stop',
+  'Boxes: one dungeon or raid, with its bosses',
+  'DUNGEON, RAID, ZONE: the kind of a stop outside a box',
   '!: the number of warnings in a closed stop',
   `${OWNED_LABEL}: you ticked it, so the route skips it`,
   'done: every item in the stop is owned',
@@ -124,31 +125,99 @@ export interface HeadingPart {
   text: string;
 }
 
+/** The text a zone stop shows inside a dungeon box, where its name would repeat the header. */
+export const ZONE_IN_GROUP_TEXT = 'Quest or vendor';
+
 /**
- * PD5, SD7 (FR4.10, AC4.1.5): the parts of a stop heading before the lockout, warnings and
- * "done". A dungeon or raid stop whose zone is known reads "1. Boss - Zone (Dungeon), Area", with
- * no kind word in front and no area when it is Unknown or the same as the zone. Every other stop
- * (place not found, a zone stop, a Claude stop) keeps the kind word and today's text. The parts
- * are plain text; the caller writes them with `textContent`.
+ * PD6 (FR4.11): a dungeon or raid stop with a known zone, not built by Claude. This relies on U3
+ * (applyPlaces) and U4 (the stop's zone) setting such a stop's zone only to the dungeon or raid
+ * name, so a known zone here is always that name.
  */
-export function stopHeading(stop: Stop): HeadingPart[] {
-  const parts: HeadingPart[] = [{ className: 'stop-number', text: `${stop.order}.` }];
-  // This rule relies on U3 (applyPlaces) and U4 (the stop's zone) setting a dungeon or raid
-  // stop's zone only to the dungeon or raid name, so a known zone here is always that name.
-  const placed =
+export function isPlacedStop(stop: Stop): boolean {
+  return (
     stop.placeFrom !== 'claude' &&
     (stop.stopKind === 'dungeon' || stop.stopKind === 'raid') &&
-    known(stop.zone);
-  if (placed) {
-    const kind = stop.stopKind === 'raid' ? 'Raid' : 'Dungeon';
-    const area =
-      known(stop.continent) && stop.continent.trim() !== stop.zone.trim()
-        ? `, ${stop.continent}`
-        : '';
-    parts.push(
-      { className: 'stop-place', text: stop.placeName },
-      { className: 'stop-where', text: `- ${stop.zone} (${kind})${area}` },
-    );
+    known(stop.zone)
+  );
+}
+
+/** PD6: a run of neighbouring stops in one dungeon or raid, drawn in one box with a header. */
+export interface StopGroup {
+  type: 'group';
+  /** The dungeon or raid name, from the group's first placed stop. */
+  name: string;
+  kind: 'Dungeon' | 'Raid';
+  /** The area, or null when it is Unknown or the same as the name. */
+  area: string | null;
+  /** True when every stop in the group is done. */
+  isDone: boolean;
+  stops: Stop[];
+}
+
+/** PD6: what `groupStops` gives back, in the route's order. */
+export type StopRun = StopGroup | { type: 'stop'; stop: Stop };
+
+function sameText(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/**
+ * PD6 (Workflow 1 step 10): walks the stops once, in order, and never sorts them. Neighbours with
+ * the same known zone (trimmed, any letter case) form a run; a Claude stop never joins and ends a
+ * run. A run with at least one placed stop is a group named after its first placed stop; any
+ * other run comes back as single stops.
+ */
+export function groupStops(stops: readonly Stop[]): StopRun[] {
+  const runs: StopRun[] = [];
+  let run: Stop[] = [];
+  const flush = (): void => {
+    const first = run.find(isPlacedStop);
+    if (first === undefined) {
+      for (const stop of run) runs.push({ type: 'stop', stop });
+    } else {
+      const area =
+        known(first.continent) && !sameText(first.continent, first.zone) ? first.continent : null;
+      runs.push({
+        type: 'group',
+        name: first.zone,
+        kind: first.stopKind === 'raid' ? 'Raid' : 'Dungeon',
+        area,
+        isDone: run.every((s) => s.isDone),
+        stops: run,
+      });
+    }
+    run = [];
+  };
+  for (const stop of stops) {
+    const joins = stop.placeFrom !== 'claude' && known(stop.zone);
+    if (!joins) {
+      flush();
+      runs.push({ type: 'stop', stop });
+      continue;
+    }
+    const last = run[run.length - 1];
+    if (last !== undefined && !sameText(last.zone, stop.zone)) flush();
+    run.push(stop);
+  }
+  flush();
+  return runs;
+}
+
+/**
+ * PD5, PD6, SD7, SD8 (FR4.10, FR4.11): the parts of a stop heading before the lockout, warnings
+ * and "done". Inside a dungeon box (`inGroup`) a boss reads "1. Ramstein the Gorger" and a zone
+ * stop "2. Quest or vendor", because the header above names the place. Outside a box every stop
+ * (place not found, a zone stop on its own, a Claude stop) keeps the kind word, the name and the
+ * zone and area where known. The parts are plain text; the caller writes them with
+ * `textContent`.
+ */
+export function stopHeading(stop: Stop, inGroup = false): HeadingPart[] {
+  const parts: HeadingPart[] = [{ className: 'stop-number', text: `${stop.order}.` }];
+  if (inGroup) {
+    parts.push({
+      className: 'stop-place',
+      text: stop.stopKind === 'zone' ? ZONE_IN_GROUP_TEXT : stop.placeName,
+    });
     return parts;
   }
   parts.push(
@@ -221,6 +290,7 @@ function drawStop(
   input: RouteListInput,
   events: RouteListEvents,
   tooltip: ItemTooltip | undefined,
+  inGroup = false,
 ): HTMLElement {
   const open = isStopOpen(stop, input.stopOpen);
   const steps = input.route.steps.filter((s) => s.stopId === stop.stopId);
@@ -229,11 +299,12 @@ function drawStop(
   const section = el(doc, 'section', classes.join(' '));
   section.dataset.stopId = stop.stopId;
 
-  const heading = el(doc, 'h3', 'stop-heading');
+  // PD6: a stop heading is an h4 inside a dungeon box (whose header is the h3), an h3 outside.
+  const heading = el(doc, inGroup ? 'h4' : 'h3', 'stop-heading');
   const toggle = el(doc, 'button', 'stop-toggle') as HTMLButtonElement;
   toggle.type = 'button';
   toggle.setAttribute('aria-expanded', String(open));
-  for (const piece of stopHeading(stop)) part(doc, toggle, piece.className, piece.text);
+  for (const piece of stopHeading(stop, inGroup)) part(doc, toggle, piece.className, piece.text);
   if (stop.lockout !== null) part(doc, toggle, 'stop-lockout', `- Lockout: ${stop.lockout}`);
   const warningCount = steps.reduce((n, s) => n + s.warnings.length, 0);
   if (!open && warningCount > 0) {
@@ -256,6 +327,34 @@ function drawStop(
   }
   section.appendChild(list);
   return section;
+}
+
+/**
+ * PD6, SD8: one dungeon or raid box, with a header such as "Stratholme (Dungeon), Eastern
+ * Plaguelands". The section is labelled by its h3 header, whose id comes from
+ * the first stop's number, never from Wowhead text. It never has the class `stop`. All text goes
+ * in through `part()` and `el` (textContent).
+ */
+function drawGroup(
+  doc: Document,
+  group: StopGroup,
+  input: RouteListInput,
+  events: RouteListEvents,
+  tooltip: ItemTooltip | undefined,
+): HTMLElement {
+  const box = el(doc, 'section', group.isDone ? 'dungeon-group done' : 'dungeon-group');
+  const headingId = `dungeon-heading-${group.stops[0]?.order ?? 0}`;
+  box.setAttribute('aria-labelledby', headingId);
+  const heading = el(doc, 'h3', 'dungeon-heading');
+  heading.id = headingId;
+  part(doc, heading, 'dungeon-name', group.name);
+  part(doc, heading, 'dungeon-kind', `(${group.kind})`);
+  if (group.area !== null) heading.appendChild(el(doc, 'span', 'dungeon-area', `, ${group.area}`));
+  if (group.isDone) part(doc, heading, 'dungeon-done', 'done');
+  box.appendChild(heading);
+  for (const stop of group.stops)
+    box.appendChild(drawStop(doc, stop, input, events, tooltip, true));
+  return box;
 }
 
 function drawEmpty(
@@ -363,7 +462,14 @@ export function renderRouteList(
   if (which !== undefined) nodes.push(drawEmpty(doc, which, input, events));
   if (route.stops.length > 0) {
     const stops = el(doc, 'div', 'stops');
-    for (const stop of route.stops) stops.appendChild(drawStop(doc, stop, input, events, tooltip));
+    // PD6: the stops in U4's order, each run of one dungeon or raid in its own box.
+    for (const run of groupStops(route.stops)) {
+      stops.appendChild(
+        run.type === 'group'
+          ? drawGroup(doc, run, input, events, tooltip)
+          : drawStop(doc, run.stop, input, events, tooltip),
+      );
+    }
     nodes.push(stops);
   }
   nodes.push(drawSideLists(doc, input), drawLegend(doc));

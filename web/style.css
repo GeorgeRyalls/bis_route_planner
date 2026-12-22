@@ -87,9 +87,42 @@ button:disabled {
   margin-bottom: 1rem;
 }
 
-.stop h3 {
-  margin: 0 0 0.25rem;
+/* PD6, NFR7.3: one dungeon or raid in a box with a visible edge; its header is the largest text. */
+.dungeon-group {
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.75rem 0.25rem;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.dungeon-heading {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.dungeon-kind,
+.dungeon-area {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.dungeon-done {
+  color: #1eff00;
   font-size: 1rem;
+}
+
+/* Its done stops are already dimmed, so only the header and edge dim here. */
+.dungeon-group.done {
+  border-color: #2b2f37;
+}
+
+.dungeon-group.done .dungeon-heading {
+  opacity: 0.7;
+}
+
+.dungeon-group .stop:last-child {
+  margin-bottom: 0.5rem;
 }
 
 .stop ul {

@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
-// U5 stop heading (Workflow 1 step 7; PD5, SD7; FR4.10, AC4.1.5): a found dungeon or raid reads
-// "1. Boss - Zone (Dungeon), Area"; every other stop keeps today's heading.
+// U5 stop heading (Workflow 1 steps 7 and 10; PD5, PD6, SD7, SD8; FR4.10, FR4.11, AC4.1.5,
+// AC4.1.6): inside a dungeon box a boss reads "1. Boss" and a zone stop "2. Quest or vendor";
+// outside a box every stop keeps the first heading (kind word, name, zone and area). Since
+// 2026-12-22 the dungeon, its kind and its area are in the box's header, not in each boss heading.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Route, Stop } from '../../src/shared/types.js';
-import { renderRouteList, stopHeading } from '../../src/web/routeList.js';
+import { ZONE_IN_GROUP_TEXT, renderRouteList, stopHeading } from '../../src/web/routeList.js';
 import type { RouteListEvents } from '../../src/web/routeList.js';
 
 const stopOf = (over: Partial<Stop> = {}): Stop => ({
@@ -18,8 +20,8 @@ const stopOf = (over: Partial<Stop> = {}): Stop => ({
   ...over,
 });
 
-const textOf = (stop: Stop): string =>
-  stopHeading(stop)
+const textOf = (stop: Stop, inGroup = false): string =>
+  stopHeading(stop, inGroup)
     .map((p) => p.text)
     .join(' ');
 
@@ -60,36 +62,30 @@ function drawOne(stop: Stop): HTMLElement {
 beforeEach(() => document.body.replaceChildren());
 
 describe('stopHeading', () => {
-  it('reads "Boss - Zone (Dungeon), Area" for a found dungeon, with no kind word in front', () => {
-    expect(textOf(stopOf())).toBe(
-      '1. Ramstein the Gorger - Stratholme (Dungeon), Eastern Plaguelands',
-    );
-    expect(stopHeading(stopOf()).map((p) => p.className)).toEqual([
+  it('reads the number and the boss only inside a dungeon box', () => {
+    expect(textOf(stopOf(), true)).toBe('1. Ramstein the Gorger');
+    expect(stopHeading(stopOf(), true).map((p) => p.className)).toEqual([
       'stop-number',
       'stop-place',
-      'stop-where',
     ]);
   });
 
-  it('reads "(Raid)" for a found raid', () => {
-    const raid = stopOf({
-      order: 3,
-      stopKind: 'raid',
-      placeName: 'Onyxia',
-      zone: "Onyxia's Lair",
-      continent: 'Dustwallow Marsh',
-    });
-    expect(textOf(raid)).toBe("3. Onyxia - Onyxia's Lair (Raid), Dustwallow Marsh");
+  it('reads the number and the boss only for a raid boss in a box', () => {
+    const raid = stopOf({ order: 3, stopKind: 'raid', placeName: 'Onyxia', zone: "Onyxia's Lair" });
+    expect(textOf(raid, true)).toBe('3. Onyxia');
   });
 
-  it('leaves the area out when it is the same as the zone, or Unknown', () => {
-    expect(textOf(stopOf({ continent: 'Stratholme' }))).toBe(
-      '1. Ramstein the Gorger - Stratholme (Dungeon)',
+  it('reads "Quest or vendor" for a zone stop inside a box', () => {
+    const zone = stopOf({ order: 2, stopKind: 'zone', placeName: 'Stratholme' });
+    expect(textOf(zone, true)).toBe(`2. ${ZONE_IN_GROUP_TEXT}`);
+    expect(ZONE_IN_GROUP_TEXT).toBe('Quest or vendor');
+  });
+
+  it('keeps the first heading outside a box, with no long boss heading', () => {
+    expect(textOf(stopOf())).toBe(
+      '1. DUNGEON Ramstein the Gorger - Stratholme, Eastern Plaguelands',
     );
-    expect(textOf(stopOf({ continent: 'Unknown' }))).toBe(
-      '1. Ramstein the Gorger - Stratholme (Dungeon)',
-    );
-    expect(textOf(stopOf({ continent: '' }))).toBe('1. Ramstein the Gorger - Stratholme (Dungeon)');
+    expect(textOf(stopOf())).not.toContain('(Dungeon)');
   });
 
   it("keeps today's heading for a boss whose place was not found", () => {
@@ -98,7 +94,7 @@ describe('stopHeading', () => {
     );
   });
 
-  it("keeps today's heading for a zone stop", () => {
+  it("keeps today's heading for a zone stop on its own", () => {
     const zone = stopOf({
       stopKind: 'zone',
       placeName: 'Westfall',
@@ -115,20 +111,10 @@ describe('stopHeading', () => {
     );
   });
 
-  it('still shows the lockout after the place, in the drawn heading', () => {
+  it('still shows the lockout after the boss, in the drawn heading inside its box', () => {
     const toggle = drawOne(stopOf({ lockout: '5 days' }));
-    expect(toggle.textContent).toBe(
-      '1. Ramstein the Gorger - Stratholme (Dungeon), Eastern Plaguelands - Lockout: 5 days',
-    );
+    expect(toggle.textContent).toBe('1. Ramstein the Gorger - Lockout: 5 days');
     expect(toggle.querySelector('.stop-kind')).toBeNull();
-  });
-
-  it('shows tags and "&" in a dungeon and area literally (SD7)', () => {
-    const toggle = drawOne(stopOf({ zone: '<b>Strat</b> & Co', continent: '<i>East</i> &amp;' }));
-    expect(toggle.querySelector('.stop-where')?.textContent).toBe(
-      '- <b>Strat</b> & Co (Dungeon), <i>East</i> &amp;',
-    );
-    expect(toggle.querySelector('b')).toBeNull();
-    expect(toggle.querySelector('i')).toBeNull();
+    expect(toggle.closest('section.dungeon-group')).not.toBeNull();
   });
 });
