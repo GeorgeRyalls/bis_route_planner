@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pre-BiS Route Planner</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Pre-BiS Route Planner</h1>
+    </header>
+    <div id="stale-banner" class="banner" role="status" hidden>
+      <span id="stale-text"></span>
+      <button id="retry-button" type="button">Retry</button>
+    </div>
+    <p id="file-notice" class="notice" role="status"></p>
+    <div id="ticks-notice" class="ticks-notice" role="status" hidden>
+      <span id="ticks-notice-text"></span>
+      <button id="ticks-dismiss" type="button">Dismiss</button>
+    </div>
+    <main class="layout">
+      <section class="panel" aria-labelledby="paste-heading">
+        <h2 id="paste-heading">Your gear set</h2>
+        <label for="gear-input">Paste the gear set JSON here</label>
+        <textarea id="gear-input" rows="14" spellcheck="false"></textarea>
+        <p id="paste-message" class="message" role="alert"></p>
+        <button id="build-button" type="button" disabled>Build route</button>
+        <p id="character-line" class="character"></p>
+        <div class="link-box">
+          <label for="link-input">Or paste a link to a BiS list</label>
+          <input
+            id="link-input"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://www.wowhead.com/classic/guide/..."
+          />
+          <button id="link-button" type="button" disabled>Read link</button>
+          <p id="link-message" class="message" role="alert"></p>
+          <div class="fresh-actions">
+            <button id="clear-button" type="button">Clear</button>
+            <button id="forget-button" type="button">Forget saved lookups</button>
+          </div>
+          <p id="fresh-message" class="notice-line" role="status"></p>
+          <div id="link-list" class="link-list" hidden></div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="sheet-heading">
+        <h2 id="sheet-heading">Character sheet</h2>
+        <div id="sheet-area"></div>
+      </section>
+      <section class="panel" aria-labelledby="route-heading">
+        <h2 id="route-heading">Route</h2>
+        <p id="progress-line" class="progress" aria-live="polite"></p>
+        <p id="counts-line" class="counts"></p>
+        <p id="failure-line" class="message"></p>
+        <p id="ticks-note" class="notice-line" role="status"></p>
+        <p id="ticks-save-line" class="message" role="status"></p>
+        <div id="claude-bar" class="claude-bar" aria-live="polite" hidden></div>
+        <div id="route-area"><p class="empty">Your route will appear here.</p></div>
+      </section>
+    </main>
+    <dialog id="claude-dialog" class="claude-dialog" aria-label="Send to Claude Code"></dialog>
+    <dialog id="forget-dialog" class="forget-dialog" aria-label="Forget saved lookups"></dialog>
+    <script type="module" src="/js/web/main.js"></script>
+  </body>
+</html>

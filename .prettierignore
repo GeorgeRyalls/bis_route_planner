@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+aidlc
+.claude
+package-lock.json
+tests/fixtures

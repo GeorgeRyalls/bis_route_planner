@@ -1,0 +1,31 @@
+{
+  "apiVersion": 4,
+  "player": {
+    "apiVersion": 4,
+    "name": "Player",
+    "race": "RaceHuman",
+    "class": "ClassPaladin",
+    "equipment": {
+      "items": [
+        { "id": 18490, "enchant": 1509 },
+        { "id": 18723, "enchant": 8219 },
+        { "id": 18720 },
+        { "id": 272413 },
+        { "id": 280027, "enchant": 913 },
+        { "id": 13969, "enchant": 2566 },
+        { "id": 12554, "enchant": 2617 },
+        { "id": 18327 },
+        { "id": 18386, "enchant": 1509 },
+        { "id": 13282, "enchant": 8737 },
+        { "id": 22334 },
+        { "id": 16058 },
+        { "id": 18371 },
+        { "id": 11832 },
+        { "id": 22315, "enchant": 8217 },
+        { "id": 15805, "enchant": 7659 },
+        { "id": 272436 }
+      ]
+    },
+    "profession1": "Enchanting"
+  }
+}
